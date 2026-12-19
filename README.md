@@ -499,6 +499,17 @@ Get-FileHash .\build\TunShiTianDi-HD2D.zip -Algorithm SHA256
 
 程序和资源包生成在 `build/HD2D/`，可分发的压缩包生成在 `build/TunShiTianDi-HD2D.zip`。给导出脚本加上 `-Versioned` 可按项目版本另存程序和 ZIP，并生成 SHA-256 校验文件。安卓导出、签名和触控测试见 [安卓构建说明](tools/BUILD_ANDROID.md)。
 
+### 导出 Linux（x86_64 / arm64）
+
+`x86_64` 包只用到 x86-64 最基础的 SSE2 指令，`arm64` 包按 ARMv8.0-A 编译，面向 H700 一类 Cortex-A53 掌机。`arm64` 包要求 glibc 2.28 以上；`x86_64` 基线模板在 Ubuntu 20.04 容器里编译，要求 glibc 2.31 以上。都不提供 32 位版本。在 Linux 或 WSL 里安装 Godot 4.7.2 的导出模板后运行以下命令。
+
+```bash
+export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
+./tools/export_linux.sh --versioned
+```
+
+程序和资源包生成在 `build/linux-x86_64/` 和 `build/linux-arm64/`，可分发的压缩包生成在 `build/TunShiTianDi-HD2D-*-Linux-*.zip`。导出自带 `tools/check_linux_abi.py` 校验：x86_64 出现 AVX、FMA、BMI 等 x86-64-v2 以上指令即失败，arm64 出现 SVE、点积、FP16 或没有被运行时派发保护的 LSE 原子指令即失败。官方 4.7.2 的 x86_64 模板混有 BMI2、POPCNT、AES-NI 指令，要让老 CPU 正常启动需先用 `tools/build_linux_template.sh --install --container` 重建基线模板（Ubuntu 20.04 容器，glibc 2.31）。掌机部署和完整说明见 [Linux 构建说明](tools/BUILD_LINUX.md)。
+
 ## 开发和验证
 
 | 目录 | 修改入口 |

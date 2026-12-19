@@ -1,0 +1,98 @@
+name: Linux builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版本号（如 v1.0.0；留空则取 project.godot 的版本）"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装宿主导出工具
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils binutils-aarch64-linux-gnu zip squashfs-tools
+
+      - name: 安装 Godot 与导出模板
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo install -m 755 "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          unzip -q -j templates.tpz "templates/linux_*" "templates/version.txt" -d "$templates"
+          godot --version
+
+      - name: 缓存 x86_64 基线模板
+        id: template-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/linux_release.x86_64
+          key: godot-${{ env.GODOT_VERSION }}-x86_64-ubuntu2004-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
+
+      - name: 重建 x86_64 基线模板（Ubuntu 20.04 容器，无 BMI2/POPCNT/AVX）
+        if: steps.template-cache.outputs.cache-hit != 'true'
+        run: ./tools/build_linux_template.sh --install --container
+
+      - name: 导入资源
+        run: godot --headless --path . --import
+
+      - name: 导出 Linux x86_64 / arm64 并校验基线
+        env:
+          GODOT: godot
+        run: ./tools/export_linux.sh --versioned
+
+      - name: 构建 muOS / PortMaster 包
+        run: |
+          set -euo pipefail
+          ver="${{ inputs.version }}"
+          if [ -z "$ver" ] && [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ]; then
+            ver="${GITHUB_REF#refs/tags/}"
+          fi
+          if [ -z "$ver" ]; then
+            v="$(sed -n 's/^config\/version="\([0-9.]*\)".*/\1/p' project.godot | head -1)"
+            ver="v$v"
+          fi
+          ./tools/linux/ports/build_muos_package.sh "$ver"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-builds
+          path: |
+            build/*.zip
+            build/*.sha256
+          if-no-files-found: error
+
+      - name: 上传到 GitHub Release（tag）
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "$tag" \
+              --notes "Linux x86_64 / arm64 与 muOS PortMaster 包"
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" build/*.zip build/*.sha256 --clobber
