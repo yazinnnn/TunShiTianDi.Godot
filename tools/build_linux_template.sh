@@ -78,7 +78,7 @@ apt-get install -y --no-install-recommends \
     libwayland-dev
 python3 --version
 gcc --version | head -n 1
-python3 -m pip install --user "scons>=4.5,<5"
+python3 -m pip install --user "scons>=4.5,<5" zstandard
 export PATH="$HOME/.local/bin:$PATH"
 scons --version || true
 ./tools/build_linux_template.sh "$@"
