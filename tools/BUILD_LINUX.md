@@ -56,15 +56,21 @@ export GODOT=/path/to/Godot_v4.8-stable_linux.x86_64
 
 ## GitHub Actions 自动构建
 
-`.github/workflows/linux.yml` 在推送 `v*` tag 或手动 `workflow_dispatch` 时自动构建，不用本机装 Godot/编译模板：
+GitHub Actions 拆成两个工作流，都在推送 `v*` tag 或手动 `workflow_dispatch` 时自动构建，不用本机装 Godot/编译模板：
 
-- 在 `ubuntu-22.04` 上安装 Godot 4.8 与导出模板
-- 首次运行用 `tools/build_linux_template.sh --install --container` 在 Ubuntu 22.04 容器里重建 x86_64 基线模板并缓存（缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效）
-- 导入资源，导出并校验 `linux-x86_64` / `linux-arm64`
-- 用 `tools/linux/ports/build_portmaster.sh` 额外打一个通用 PortMaster arm64 移植包
-- 产物上传到 Actions artifact；tag 触发时附加到对应 GitHub Release（没有 Release 时自动建 draft）
+- `.github/workflows/linux-arm64.yml`：安装 Godot 4.8 与导出模板，导入资源，导出并校验 `linux-arm64`，用 `tools/linux/ports/build_portmaster.sh` 打通用 PortMaster 移植包
+- `.github/workflows/linux-x86_64.yml`：缓存或重建 x86_64 基线模板（`tools/build_linux_template.sh --install --container`，缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效），导出并校验 `linux-x86_64`，再用 `tools/build_appimage.sh` 打单文件 AppImage
 
-第一次没有模板缓存时编译 Godot 约 20～40 分钟，之后命中缓存主要只剩导出和打包。
+产物上传到 Actions artifact；tag 触发时附加到对应 GitHub Release（没有 Release 时自动建 draft）。第一次没有模板缓存时编译 Godot 约 20～40 分钟，之后命中缓存主要只剩导出和打包。
+
+### x86_64 AppImage
+
+```bash
+./tools/export_linux.sh x86_64 --versioned
+./tools/build_appimage.sh        # 产出 build/TunShiTianDi-HD2D-v1.0.7-Linux-x86_64.AppImage + .sha256
+```
+
+AppRun 默认沿用系统 XDG 数据目录，存档位置和普通 Linux 包一致；在 AppImage 同目录放一个同名 `.portable` 空文件即可启用便携模式，把 `XDG_DATA_HOME` / `XDG_CONFIG_HOME` 指向 AppImage 旁的 `data/` 与 `config/`。打包工具 appimagetool 会在首次运行时自动下载到 `build/`。
 
 ## 基线校验
 

@@ -34,7 +34,7 @@
 
 ### Linux 与 PortMaster 掌机（源码构建）
 
-**v1.0.7 仅提供 Windows 和安卓安装包。** Linux 和 PortMaster 构建脚本已合入主分支，[Linux 工作流](.github/workflows/linux.yml) 使用 Godot 4.8，与项目声明版本一致。
+**v1.0.7 仅提供 Windows 和安卓安装包。** Linux（x86_64 AppImage / zip、arm64）和 PortMaster 构建脚本已合入主分支，GitHub Actions 拆为 [arm64/PortMaster](.github/workflows/linux-arm64.yml) 与 [x86_64/AppImage](.github/workflows/linux-x86_64.yml) 两个工作流，使用 Godot 4.8。
 
 | 平台 | 构建与启动 | 使用提示 |
 | --- | --- | --- |
@@ -573,7 +573,7 @@ export GODOT=/path/to/Godot_v4.8-stable_linux.x86_64
 ./tools/export_linux.sh --versioned
 ```
 
-程序和资源包生成在 `build/linux-x86_64/` 和 `build/linux-arm64/`，可分发的压缩包生成在 `build/TunShiTianDi-HD2D-*-Linux-*.zip`。导出自带 `tools/check_linux_abi.py` 校验：x86_64 出现 AVX、FMA、BMI 等 x86-64-v2 以上指令即失败，arm64 出现 SVE、点积、FP16 或没有被运行时派发保护的 LSE 原子指令即失败。官方 4.8 的 x86_64 模板混有 BMI2、POPCNT、AES-NI 指令，要让老 CPU 正常启动需先用 `tools/build_linux_template.sh --install --container` 重建基线模板（Ubuntu 22.04 容器，glibc 2.35）。掌机部署和完整说明见 [Linux 构建说明](tools/BUILD_LINUX.md)。
+程序和资源包生成在 `build/linux-x86_64/` 和 `build/linux-arm64/`，可分发的压缩包生成在 `build/TunShiTianDi-HD2D-*-Linux-*.zip`，x86_64 还可用 `./tools/build_appimage.sh` 生成单文件 AppImage。导出自带 `tools/check_linux_abi.py` 校验：x86_64 出现 AVX、FMA、BMI 等 x86-64-v2 以上指令即失败，arm64 出现 SVE、点积、FP16 或没有被运行时派发保护的 LSE 原子指令即失败。官方 4.8 的 x86_64 模板混有 BMI2、POPCNT、AES-NI 指令，要让老 CPU 正常启动需先用 `tools/build_linux_template.sh --install --container` 重建基线模板（Ubuntu 22.04 容器，glibc 2.35）。掌机部署和完整说明见 [Linux 构建说明](tools/BUILD_LINUX.md)。
 
 ## 开发和验证
 

@@ -1,0 +1,92 @@
+name: Linux x86_64 & AppImage
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装宿主导出工具
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils zip
+
+      - name: 安装 Godot 与导出模板
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo install -m 755 "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fsSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$templates"
+          unzip -q -j templates.tpz "templates/linux_*" "templates/version.txt" -d "$templates"
+          godot --version
+
+      - name: 缓存 x86_64 基线模板
+        id: template-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/linux_release.x86_64
+          key: godot-${{ env.GODOT_VERSION }}-x86_64-ubuntu2204-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
+
+      - name: 重建 x86_64 基线模板（Ubuntu 22.04 容器，glibc 2.35 + Python 3.10，无 BMI2/POPCNT/AVX）
+        if: steps.template-cache.outputs.cache-hit != 'true'
+        run: ./tools/build_linux_template.sh --install --container
+
+      - name: 导入资源
+        run: |
+          # build/ 里有模板源码等非游戏文件，避免 Godot 扫描时导入其中的测试数据。
+          mkdir -p build && touch build/.gdignore
+          godot --headless --path . --import
+
+      - name: 导出 Linux x86_64 并校验基线
+        env:
+          GODOT: godot
+        run: ./tools/export_linux.sh x86_64 --versioned
+
+      - name: 打包 x86_64 AppImage
+        run: ./tools/build_appimage.sh
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64-builds
+          path: |
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.zip
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.zip.sha256
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.AppImage
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.AppImage.sha256
+          if-no-files-found: error
+
+      - name: 上传到 GitHub Release（tag）
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "$tag" \
+              --notes "Linux x86_64（AppImage / zip）、arm64 与通用 PortMaster 移植包" || true
+          fi
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.zip \
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.zip.sha256 \
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.AppImage \
+            build/TunShiTianDi-HD2D-v*-Linux-x86_64.AppImage.sha256 --clobber

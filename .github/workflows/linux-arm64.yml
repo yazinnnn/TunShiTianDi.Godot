@@ -1,4 +1,4 @@
-name: Linux builds
+name: Linux arm64 & PortMaster
 
 on:
   workflow_dispatch:
@@ -13,9 +13,9 @@ env:
   GODOT_VERSION: "4.8"
 
 jobs:
-  linux:
+  linux-arm64:
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -39,27 +39,13 @@ jobs:
           unzip -q -j templates.tpz "templates/linux_*" "templates/version.txt" -d "$templates"
           godot --version
 
-      - name: 缓存 x86_64 基线模板
-        id: template-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/linux_release.x86_64
-          key: godot-${{ env.GODOT_VERSION }}-x86_64-ubuntu2204-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
-
-      - name: 重建 x86_64 基线模板（Ubuntu 22.04 容器，glibc 2.35 + Python 3.10，无 BMI2/POPCNT/AVX）
-        if: steps.template-cache.outputs.cache-hit != 'true'
-        run: ./tools/build_linux_template.sh --install --container
-
       - name: 导入资源
-        run: |
-          # build/ 里有模板源码等非游戏文件，避免 Godot 扫描时导入其中的测试数据。
-          mkdir -p build && touch build/.gdignore
-          godot --headless --path . --import
+        run: godot --headless --path . --import
 
-      - name: 导出 Linux x86_64 / arm64 并校验基线
+      - name: 导出 Linux arm64 并校验基线
         env:
           GODOT: godot
-        run: ./tools/export_linux.sh --versioned
+        run: ./tools/export_linux.sh arm64 --versioned
 
       - name: 构建通用 PortMaster 移植包
         run: ./tools/linux/ports/build_portmaster.sh
@@ -67,10 +53,12 @@ jobs:
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
-          name: linux-builds
+          name: linux-arm64-builds
           path: |
-            build/*.zip
-            build/*.sha256
+            build/TunShiTianDi.zip
+            build/TunShiTianDi.zip.sha256
+            build/TunShiTianDi-HD2D-v*-Linux-arm64.zip
+            build/TunShiTianDi-HD2D-v*-Linux-arm64.zip.sha256
           if-no-files-found: error
 
       - name: 上传到 GitHub Release（tag）
@@ -80,7 +68,11 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --title "$tag" \
-              --notes "Linux x86_64 / arm64 与通用 PortMaster 移植包"
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" build/*.zip build/*.sha256 --clobber
+              --notes "Linux x86_64（AppImage / zip）、arm64 与通用 PortMaster 移植包" || true
+          fi
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
+            build/TunShiTianDi.zip build/TunShiTianDi.zip.sha256 \
+            build/TunShiTianDi-HD2D-v*-Linux-arm64.zip \
+            build/TunShiTianDi-HD2D-v*-Linux-arm64.zip.sha256 --clobber
