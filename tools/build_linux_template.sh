@@ -126,20 +126,30 @@ else:
 PY
 
 echo "==> 关闭 mbedTLS AES-NI 硬件路径（避免生成 aesenc/aesdec）"
-python3 - "$GODOT_SRC/thirdparty/mbedtls/include/mbedtls/mbedtls_config.h" <<'PY'
-import sys
+python3 - "$GODOT_SRC" <<'PY'
+import pathlib, sys
 
-path = sys.argv[1]
-src = open(path, encoding="utf-8").read()
+root = pathlib.Path(sys.argv[1])
+# Godot 4.8 起 mbedTLS 使用 tf-psa-crypto，配置在 crypto_config.h；
+# 更早的版本在 include/mbedtls/mbedtls_config.h。
+candidates = [
+    root / "thirdparty/mbedtls/tf-psa-crypto/include/psa/crypto_config.h",
+    root / "thirdparty/mbedtls/include/mbedtls/mbedtls_config.h",
+]
 old = "#define MBEDTLS_AESNI_C\n"
 new = "/* #define MBEDTLS_AESNI_C */  /* 基线 x86-64：关闭 AES-NI，见 tools/BUILD_LINUX.md */\n"
-if old in src:
-    open(path, "w", encoding="utf-8").write(src.replace(old, new, 1))
-    print("已关闭 mbedtls 的 MBEDTLS_AESNI_C")
-elif new in src:
-    print("mbedtls 的 MBEDTLS_AESNI_C 已是关闭状态")
-else:
-    sys.exit("mbedtls_config.h 里找不到预期的 MBEDTLS_AESNI_C，请手动确认后重试")
+for path in candidates:
+    if not path.is_file():
+        continue
+    src = path.read_text(encoding="utf-8")
+    if old in src:
+        path.write_text(src.replace(old, new, 1), encoding="utf-8")
+        print(f"已关闭 {path.relative_to(root)} 的 MBEDTLS_AESNI_C")
+        sys.exit(0)
+    if new in src:
+        print(f"{path.relative_to(root)} 的 MBEDTLS_AESNI_C 已是关闭状态")
+        sys.exit(0)
+sys.exit("找不到预期的 MBEDTLS_AESNI_C 定义，请手动确认后重试")
 PY
 
 echo "==> 关闭 zstd BMI2 动态派发（-DDYNAMIC_BMI2=0）"
