@@ -26,7 +26,7 @@ import shutil
 import subprocess
 import sys
 
-DEFAULT_MAX_GLIBC = {"x86_64": "2.31", "arm64": "2.28"}
+DEFAULT_MAX_GLIBC = {"x86_64": "2.35", "arm64": "2.28"}
 
 X86_FORBIDDEN_NAMES = {
     "andn", "bextr", "blsi", "blsmsk", "blsr", "bzhi", "mulx", "pdep", "pext",

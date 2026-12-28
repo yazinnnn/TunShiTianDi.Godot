@@ -44,9 +44,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable/linux_release.x86_64
-          key: godot-${{ env.GODOT_VERSION }}-x86_64-debian11-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
+          key: godot-${{ env.GODOT_VERSION }}-x86_64-ubuntu2204-baseline-${{ hashFiles('tools/build_linux_template.sh', 'tools/check_linux_abi.py') }}
 
-      - name: 重建 x86_64 基线模板（Debian 11 容器，glibc 2.31 + Python 3.9，无 BMI2/POPCNT/AVX）
+      - name: 重建 x86_64 基线模板（Ubuntu 22.04 容器，glibc 2.35 + Python 3.10，无 BMI2/POPCNT/AVX）
         if: steps.template-cache.outputs.cache-hit != 'true'
         run: ./tools/build_linux_template.sh --install --container
 
