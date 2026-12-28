@@ -28,7 +28,7 @@ Godot 4.8 官方 `linux_release.x86_64` 模板里混进了 BMI2（`shlx`/`shrx`�
 ./tools/build_linux_template.sh --install --container
 ```
 
-加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。选 Debian 11 而不是 Ubuntu 20.04 是因为两者 glibc 同为 2.31，但 Debian 11 自带 Python 3.9，满足 Godot 4.8 `SConstruct` 的 `EnsurePythonVersion(3, 9)`；Ubuntu 20.04 自带 Python 3.8，SCons 会直接报 `Python 3.9 or greater required`。Debian 11 已归档，容器内使用 `archive.debian.org` 的 bullseye / bullseye-security 源避免官方镜像的 404。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
+加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。Godot 4.8 `SConstruct` 要求 Python 3.10 以上，Debian 11 自带的 Python 3.9 不满足要求，因此容器内会下载独立的 Python 3.11（python-build-standalone）来运行 SCons。Debian 11 已归档，容器内使用 `archive.debian.org` 的 bullseye / bullseye-security 源避免官方镜像的 404。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
 
 脚本会克隆 `4.8-stable` 源码、用基线标志编译 `template_release`、校验指令集，然后把结果装进模板目录，官方原文件备份为 `linux_release.x86_64.official`。编译依赖见脚本头部注释，2 核机器上大约 40 分钟。加 `--install` 是必须的，否则导出仍会用官方模板。
 

@@ -7,9 +7,9 @@
 # 用 -march=x86-64 重新编译一份模板替换掉官方的。
 #
 # 为了兼容 Ubuntu 20.04/22.04 这类老系统，推荐用 --container 在 Debian 11 (bullseye)
-# 容器里编：glibc 下限是 2.31，且自带 Python 3.9（Godot 4.8 的 SConstruct 要求
-# Python >= 3.9，Ubuntu 20.04 自带的是 Python 3.8）。不用容器直接在较新系统上编，
-# glibc 下限会跟着宿主提高。
+# 容器里编：glibc 下限是 2.31。Godot 4.8 的 SConstruct 要求 Python >= 3.10，而
+# Debian 11 自带的是 Python 3.9，所以容器里会额外下载一份独立的 Python 3.11。
+# 不用容器直接在较新系统上编，glibc 下限会跟着宿主提高。
 #
 #   ./tools/build_linux_template.sh --container            # Debian 11 容器里编译并校验
 #   ./tools/build_linux_template.sh --install --container  # 同时替换本机导出模板
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# 在 Debian 11 容器里跑自己（glibc 2.31 + Python 3.9）；避免宿主系统的新 glibc 抬高发行包下限。
+# 在 Debian 11 容器里跑自己（glibc 2.31 + 独立 Python 3.11）；避免宿主系统的新 glibc 抬高发行包下限。
 if [ "$CONTAINER" = 1 ] && [ "${TEMPLATE_IN_CONTAINER:-0}" != 1 ]; then
     if [ "$GODOT_SRC" != "$ROOT/build/godot-src" ]; then
         echo "容器模式下不要同时指定 --src（源码目录固定用 build/godot-src）" >&2
@@ -71,7 +71,7 @@ if [ "$CONTAINER" = 1 ] && [ "${TEMPLATE_IN_CONTAINER:-0}" != 1 ]; then
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 # Debian 11 已进入归档：官方镜像的 bullseye-security pool 会陆续 404，
-# 统一改用 archive.debian.org 的完整归档源（仍为 glibc 2.31 / Python 3.9）。
+# 统一改用 archive.debian.org 的完整归档源（仍为 glibc 2.31）。
 printf "%s\n" \
     "deb [check-valid-until=no] http://archive.debian.org/debian bullseye main" \
     "deb [check-valid-until=no] http://archive.debian.org/debian bullseye-updates main" \
@@ -79,14 +79,20 @@ printf "%s\n" \
     > /etc/apt/sources.list
 apt-get -o Acquire::Check-Valid-Until=false update
 apt-get install -y --no-install-recommends \
-    build-essential pkg-config python3 python3-pip git ca-certificates \
+    build-essential pkg-config git ca-certificates curl xz-utils \
     libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev \
     libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev \
     libdbus-1-dev libudev-dev libfontconfig1-dev libfreetype6-dev \
     libwayland-dev
+# Debian 11 自带的 Python 3.9 低于 Godot 4.8 SConstruct 要求的 3.10，
+# 使用不依赖系统库的独立 Python 3.11 构建（仍需 glibc 2.31）。
+curl -fsSL -o /tmp/python.tar.gz \
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+mkdir -p /opt/python
+tar -xzf /tmp/python.tar.gz -C /opt/python --strip-components=1
+export PATH="/opt/python/bin:$HOME/.local/bin:$PATH"
 python3 --version
 python3 -m pip install --user "scons>=4.5,<5"
-export PATH="$HOME/.local/bin:$PATH"
 scons --version || true
 ./tools/build_linux_template.sh "$@"
 chown -R "$HOST_UID:$HOST_GID" build /root/.local/share/godot/export_templates 2>/dev/null || true
