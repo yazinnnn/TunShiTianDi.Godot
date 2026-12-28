@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 构建“基线 x86_64”导出模板并安装到 Godot 的模板目录。
 #
-# 为什么要自建：Godot 4.7.2 官方 linux_release.x86_64 里混入了 BMI2（shrx/shlx）、
+# 为什么要自建：Godot 4.8 官方 linux_release.x86_64 里混入了 BMI2（shrx/shlx）、
 # POPCNT、TZCNT、AES-NI 指令，在 Haswell 之前的 CPU（Sandy/Ivy Bridge、Core 2、
 # 老赛扬和凌动）上会直接 SIGILL。本项目要求“普通 x86 CPU 能跑”，所以 x86_64
 # 用 -march=x86-64 重新编译一份模板替换掉官方的。
 #
 # 为了兼容 Ubuntu 20.04/22.04 这类老系统，推荐用 --container 在 Debian 11 (bullseye)
-# 容器里编：glibc 下限是 2.31，且自带 Python 3.9（Godot 4.7.2 的 SConstruct 要求
+# 容器里编：glibc 下限是 2.31，且自带 Python 3.9（Godot 4.8 的 SConstruct 要求
 # Python >= 3.9，Ubuntu 20.04 自带的是 Python 3.8）。不用容器直接在较新系统上编，
 # glibc 下限会跟着宿主提高。
 #
@@ -26,7 +26,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GODOT_VERSION="${GODOT_VERSION:-4.7.2}"
+GODOT_VERSION="${GODOT_VERSION:-4.8}"
 GODOT_SRC="${GODOT_SRC:-$ROOT/build/godot-src}"
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
 INSTALL=0

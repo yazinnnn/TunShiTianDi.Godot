@@ -13,7 +13,7 @@ TunShiTianDi.zip
 ├── gameinfo.xml
 ├── README.md
 └── tunshitiandi/                # 游戏数据目录（= port.json 的 items 目录）
-    ├── tunshitiandi.aarch64     # Godot 4.7.2 arm64 引擎
+    ├── tunshitiandi.aarch64     # Godot 4.8 arm64 引擎
     ├── tunshitiandi.pck
     ├── run_game.sh              # westonwrap 子命令包装（修正 muOS 与 ZyperOS 的手柄识别）
     ├── exit_hotkey.py           # muOS 物理手柄退出组合兜底（读 /dev/muinput/*-source）
@@ -39,4 +39,4 @@ PortMaster / Harbourmaster 安装时会按当前固件决定落盘位置：入�
 - 手柄由游戏自身通过 evdev/SDL3 读取；`$GPTOKEYB2` 负责 SELECT+START 退出热键。`run_game.sh` 在检测到 `muOS-Input-Source` 输入设备时才用 SDL3 排序的映射覆盖 `SDL_GAMECONTROLLERCONFIG`，其他固件沿用 `get_controls` 提供的映射。
 - ZyperOS（Trim UI Brick）的机身手柄没有摇杆轴，SDL3 不把它识别为手柄。入口脚本让 `gptokeyb2 -x` 读机身按键并虚拟成 Xbox 360 手柄，`run_game.sh` 只放行这个虚拟手柄；同时用 `WESTON_CONFIG` 关掉 Weston 的 `require-input`，否则没有键鼠时 Weston 会退出。其他固件不走这条分支。
 - muOS 的退出用 `exit_hotkey.py` 兜底：检测到 `/dev/muinput` 时监听物理手柄（`/dev/muinput/*-source`，同时打开 `muOS-Keys`），收到 SELECT+START / MENU+START / R2+SELECT+B 后只给游戏进程发 SIGTERM。muOS 2606 的物理输入节点不是 `/dev/input/event1`（该节点通常不存在），而是 `/dev/muinput/h700-source`；`foreground_process=external` 时系统 `proc_die.sh` 按名字 `pgrep -f` 也匹配不到游戏，且改 `foreground_process` 为进程名会把 westonwrap 一并杀死，所以不修改系统状态。其他固件不启动这个 watcher。
-- 自带 Godot 4.7.2 引擎，不使用 PortMaster 的 `godot_4.x` 运行时；`disable_path_overrides=yes` 编译导致 `--main-pack` 不可用，所以二进制和 pck 必须保持 `tunshitiandi.aarch64` / `tunshitiandi.pck` 配对。
+- 自带 Godot 4.8 引擎，不使用 PortMaster 的 `godot_4.x` 运行时；`disable_path_overrides=yes` 编译导致 `--main-pack` 不可用，所以二进制和 pck 必须保持 `tunshitiandi.aarch64` / `tunshitiandi.pck` 配对。

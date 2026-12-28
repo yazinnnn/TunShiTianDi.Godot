@@ -5,7 +5,7 @@
 #   ./tools/export_linux.sh x86_64             # one architecture
 #   ./tools/export_linux.sh arm64 --versioned
 #
-# GODOT may point at any Godot 4.7.2 standard editor build.
+# GODOT may point at any Godot 4.8 standard editor build.
 # Export templates of the same version must be installed (管理导出模板).
 set -euo pipefail
 

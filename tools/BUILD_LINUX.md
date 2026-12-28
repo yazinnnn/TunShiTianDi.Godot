@@ -13,29 +13,29 @@ Linux 版和 Windows 版共用一套 2D 画布，主场景、存档和设置完�
 
 ## 为什么 x86_64 要自己编模板
 
-Godot 4.7.2 官方 `linux_release.x86_64` 模板里混进了 BMI2（`shlx`/`shrx`）、`popcnt`、`tzcnt`、`aesenc`/`aesdec` 指令，普通运算路径上就有，没有运行时的 CPU 特性派发。这些指令在 Haswell 之前的 CPU 上会直接 `SIGILL`。项目要求“普通 x86 CPU 能跑”，所以 `x86_64` 用 `-march=x86-64` 重新编一份模板替换掉官方的。`arm64` 官方模板本身是 ARMv8.0-A，只有 glibc/libgcc outline-atomics 的 LSE 分支，那些分支前面有 `__aarch64_have_lse_atomics` 标志位检查，A53 上不会执行，可以直接用。
+Godot 4.8 官方 `linux_release.x86_64` 模板里混进了 BMI2（`shlx`/`shrx`）、`popcnt`、`tzcnt`、`aesenc`/`aesdec` 指令，普通运算路径上就有，没有运行时的 CPU 特性派发。这些指令在 Haswell 之前的 CPU 上会直接 `SIGILL`。项目要求“普通 x86 CPU 能跑”，所以 `x86_64` 用 `-march=x86-64` 重新编一份模板替换掉官方的。`arm64` 官方模板本身是 ARMv8.0-A，只有 glibc/libgcc outline-atomics 的 LSE 分支，那些分支前面有 `__aarch64_have_lse_atomics` 标志位检查，A53 上不会执行，可以直接用。
 
-上游 `SConstruct` 里还有一行无条件给 x86_64 加 `-msse4.2 -mpopcnt`，那是按“2009 年以后的 CPU”做的折衷。`build_linux_template.sh` 会在编译前把它改成 `-msse2`，并通过 SCons 的自定义选项 `ccflags`（小写；Godot 4.7.2 不认命令行大写 `CCFLAGS=`）传入 `-march=x86-64 -mtune=generic` 和 `-mno-sse3/-mno-ssse3/-mno-sse4.1/-mno-sse4.2/-mno-popcnt/-mno-bmi2/...`。脚本可重复执行，已经改过就跳过。
+上游 `SConstruct` 里还有一行无条件给 x86_64 加 `-msse4.2 -mpopcnt`，那是按“2009 年以后的 CPU”做的折衷。`build_linux_template.sh` 会在编译前把它改成 `-msse2`，并通过 SCons 的自定义选项 `ccflags`（小写；Godot 4.8 不认命令行大写 `CCFLAGS=`）传入 `-march=x86-64 -mtune=generic` 和 `-mno-sse3/-mno-ssse3/-mno-sse4.1/-mno-sse4.2/-mno-popcnt/-mno-bmi2/...`。脚本可重复执行，已经改过就跳过。
 
 另外两条运行时分派的优化路径也会被显式关闭：编译 mbedTLS 前关掉 `MBEDTLS_AESNI_C`（不生成 `aesenc/aesdec`），给 zstd 传 `-DDYNAMIC_BMI2=0`（不生成 `shlx/shrx/sarx/bzhi`）。它们本来有 CPUID 保护，但直接关掉后 x86_64 模板里完全没有任何 v2 指令，ABI 闸门可以保持最严格的全量禁止。
 
 ## 导出步骤
 
-1. 安装 Godot 4.7.2 标准版，并在「管理导出模板」中安装同版本模板，或者把 `Godot_v4.7.2-stable_export_templates.tpz` 解到 `~/.local/share/godot/export_templates/4.7.2.stable/`。
+1. 安装 Godot 4.8 标准版，并在「管理导出模板」中安装同版本模板，或者把 `Godot_v4.8-stable_export_templates.tpz` 解到 `~/.local/share/godot/export_templates/4.8.stable/`。
 2. 重建基线 x86_64 模板（只需要做一次，换引擎版本或换机器时重做）。
 
 ```bash
 ./tools/build_linux_template.sh --install --container
 ```
 
-加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。选 Debian 11 而不是 Ubuntu 20.04 是因为两者 glibc 同为 2.31，但 Debian 11 自带 Python 3.9，满足 Godot 4.7.2 `SConstruct` 的 `EnsurePythonVersion(3, 9)`；Ubuntu 20.04 自带 Python 3.8，SCons 会直接报 `Python 3.9 or greater required`。Debian 11 已归档，容器内使用 `archive.debian.org` 的 bullseye / bullseye-security 源避免官方镜像的 404。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
+加 `--container` 会在 `debian:bullseye`（Debian 11）容器里编译，glibc 下限为 2.31，兼容 Ubuntu 20.04 这类老系统。选 Debian 11 而不是 Ubuntu 20.04 是因为两者 glibc 同为 2.31，但 Debian 11 自带 Python 3.9，满足 Godot 4.8 `SConstruct` 的 `EnsurePythonVersion(3, 9)`；Ubuntu 20.04 自带 Python 3.8，SCons 会直接报 `Python 3.9 or greater required`。Debian 11 已归档，容器内使用 `archive.debian.org` 的 bullseye / bullseye-security 源避免官方镜像的 404。需要本机有 docker 或 podman。不加 `--container` 则直接在本机编译，glibc 下限会跟随宿主（例如 Ubuntu 22.04 是 2.35）。
 
-脚本会克隆 `4.7.2-stable` 源码、用基线标志编译 `template_release`、校验指令集，然后把结果装进模板目录，官方原文件备份为 `linux_release.x86_64.official`。编译依赖见脚本头部注释，2 核机器上大约 40 分钟。加 `--install` 是必须的，否则导出仍会用官方模板。
+脚本会克隆 `4.8-stable` 源码、用基线标志编译 `template_release`、校验指令集，然后把结果装进模板目录，官方原文件备份为 `linux_release.x86_64.official`。编译依赖见脚本头部注释，2 核机器上大约 40 分钟。加 `--install` 是必须的，否则导出仍会用官方模板。
 
 3. 导出两个包。
 
 ```bash
-export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
+export GODOT=/path/to/Godot_v4.8-stable_linux.x86_64
 ./tools/export_linux.sh --versioned            # 两个架构
 ./tools/export_linux.sh arm64 --versioned      # 只导出一个
 ```
@@ -58,7 +58,7 @@ export GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64
 
 `.github/workflows/linux.yml` 在推送 `v*` tag 或手动 `workflow_dispatch` 时自动构建，不用本机装 Godot/编译模板：
 
-- 在 `ubuntu-22.04` 上安装 Godot 4.7.2 与导出模板
+- 在 `ubuntu-22.04` 上安装 Godot 4.8 与导出模板
 - 首次运行用 `tools/build_linux_template.sh --install --container` 在 Debian 11 容器里重建 x86_64 基线模板并缓存（缓存键包含脚本和校验脚本的哈希；Godot 版本变化会自动失效）
 - 导入资源，导出并校验 `linux-x86_64` / `linux-arm64`
 - 用 `tools/linux/ports/build_portmaster.sh` 额外打一个通用 PortMaster arm64 移植包
@@ -117,7 +117,7 @@ zip 约 94 MB，根目录按 Harbourmaster 约定放 `TunShiTianDi.sh`、`port.j
 
 ### 无 X 显示：WestonPack 0.2
 
-Godot 4.7.2 的 Linux 平台只有 `x11`、`wayland`、`headless` 三个显示驱动，没有 DRM/KMS 后端（`platform/linuxbsd/` 下只有 `x11/` 和 `wayland/`，官方提案 godot-proposals#6364 未合并）。无 X 固件统一用 PortMaster 的 **WestonPack 0.2** 合成器层：
+Godot 4.8 的 Linux 平台只有 `x11`、`wayland`、`headless` 三个显示驱动，没有 DRM/KMS 后端（`platform/linuxbsd/` 下只有 `x11/` 和 `wayland/`，官方提案 godot-proposals#6364 未合并）。无 X 固件统一用 PortMaster 的 **WestonPack 0.2** 合成器层：
 
 1. 入口脚本检查 `$controlfolder/libs/weston_pkg_0.2.squashfs`，缺失时调用 `harbourmaster --quiet --no-check runtime_check weston_pkg_0.2.squashfs`（port.json 的 `runtime` 已声明，PortMaster 安装时也会自动处理）。
 2. 把运行库挂到 `/tmp/weston`，调用 `westonwrap.sh headless noop kiosk crusty_x11egl`。
@@ -134,12 +134,12 @@ $ESUDO env "$weston_dir/westonwrap.sh" headless noop kiosk crusty_x11egl \
 
 `run_game.sh` 是 westonwrap 的子命令包装：westonwrap 会先 source `control.txt` 并由 `get_controls` 重置 `SDL_GAMECONTROLLERCONFIG`。Godot 4.5+ 使用 SDL3，而 muOS 的 gamecontrollerdb 条目按 SDL2 按钮序号写（含音量键，整体差 2），所以只有检测到 `muOS-Input-Source` 设备时才按 SDL3 序号覆盖映射，其他固件保留 PortMaster 提供的映射。
 
-**自带引擎，不用 `--main-pack`。** 导出模板用 `disable_path_overrides=yes` 编译，`--main-pack` 会被引擎拒绝（`compiled without support for path overrides`）；引擎按「可执行文件同目录、同 basename 的 `.pck`」自动找包。因此包里保留自带 Godot 4.7.2 引擎，并按要求改成 PortMaster 的 `tunshitiandi.aarch64` + `tunshitiandi.pck` 配对，不能只改名其中一个。
+**自带引擎，不用 `--main-pack`。** 导出模板用 `disable_path_overrides=yes` 编译，`--main-pack` 会被引擎拒绝（`compiled without support for path overrides`）；引擎按「可执行文件同目录、同 basename 的 `.pck`」自动找包。因此包里保留自带 Godot 4.8 引擎，并按要求改成 PortMaster 的 `tunshitiandi.aarch64` + `tunshitiandi.pck` 配对，不能只改名其中一个。
 
 | 形态 | 体积 | 优点 | 代价 |
 | --- | --- | --- | --- |
-| 自带 4.7.2 引擎（当前） | 94 MB（zip） | 引擎版本和 `project.godot` 严格对齐，PortMaster 升级运行时也不影响 | 略大 |
-| 只发 `.pck`，用 PortMaster 的 `godot_4.7.1` 运行时 | 约 84 MB 散包 | 和生态一致 | 4.7.1 跑 4.7.2 导出的包要实测；需要把 pck 改成运行时 basename 才认；运行时版本由 PortMaster 决定 |
+| 自带 4.8 引擎（当前） | 94 MB（zip） | 引擎版本和 `project.godot` 严格对齐，PortMaster 升级运行时也不影响 | 略大 |
+| 只发 `.pck`，用 PortMaster 的 `godot_4.7.1` 运行时 | 约 84 MB 散包 | 和生态一致 | 4.7.1 跑 4.8 导出的包要实测；需要把 pck 改成运行时 basename 才认；运行时版本由 PortMaster 决定 |
 
 存档通过 `XDG_DATA_HOME=$GAMEDIR/conf/` 放在 `ports/tunshitiandi/conf/`（实际路径 `conf/godot/app_userdata/吞食天地 Godot/Records`），和桌面版存档格式一致；手柄由游戏自己通过 evdev/SDL3 读取，`$GPTOKEYB2` 负责 SELECT+START 退出热键。muOS 上 `pm_platform_helper`（`mod_muOS.txt`）会把 `foreground_process` 写成游戏 basename，而 `proc_die.sh` 用 `pgrep -f <basename>` 会连带匹配 westonwrap/gptokeyb2；启动脚本等游戏进程出现后把 `foreground_process` 改为游戏 PID，退出时恢复 `muxfrontend`，并额外运行 `exit_hotkey.py` 监听 `/dev/muinput/*-source` 与 `muOS-Keys`（muOS 2606 的物理输入节点不是 `/dev/input/event1`）作为 SELECT+START / MENU+START / R2+SELECT+B 的兜底。
 

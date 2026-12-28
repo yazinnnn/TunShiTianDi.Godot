@@ -3,7 +3,7 @@
   <game>
     <path>./TunShiTianDi.sh</path>
     <name>吞食天地 HD-2D</name>
-    <desc>《吞食天地》HD-2D 版，林克斯制作的非官方同人作品。单人回合制角色扮演，Godot 4.7.2 导出。</desc>
+    <desc>《吞食天地》HD-2D 版，林克斯制作的非官方同人作品。单人回合制角色扮演，Godot 4.8 导出。</desc>
     <releasedate>20261219T000000</releasedate>
     <developer>林克斯</developer>
     <publisher>林克斯</publisher>

@@ -11,7 +11,7 @@
     "porter": [
       "林克斯"
     ],
-    "desc": "《吞食天地》HD-2D 版，林克斯制作的非官方同人作品。单人回合制角色扮演，Godot 4.7.2 导出。",
+    "desc": "《吞食天地》HD-2D 版，林克斯制作的非官方同人作品。单人回合制角色扮演，Godot 4.8 导出。",
     "desc_md": null,
     "inst": "通过 PortMaster 安装，运行库依赖 WestonPack 0.2 会在安装/启动时自动检查。存档位于 ports/tunshitiandi/conf。",
     "inst_md": null,
