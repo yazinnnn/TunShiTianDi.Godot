@@ -566,7 +566,7 @@ Get-FileHash .\build\TunShiTianDi-HD2D.zip -Algorithm SHA256
 
 ### 导出 Linux（x86_64 / arm64）
 
-`x86_64` 包只用到 x86-64 最基础的 SSE2 指令，`arm64` 包按 ARMv8.0-A 编译，面向 H700 一类 Cortex-A53 掌机。`arm64` 包要求 glibc 2.28 以上；`x86_64` 基线模板在 Ubuntu 22.04 容器里编译，包要求 glibc 2.35 以上。都不提供 32 位版本。在 Linux 或 WSL 里安装 Godot 4.8 的导出模板后运行以下命令。
+`x86_64` 包只用到 x86-64 最基础的 SSE2 指令，`arm64` 包按 ARMv8.0-A 编译，面向 H700 一类 Cortex-A53 掌机。`arm64` 包要求 glibc 2.34 以上；`x86_64` 基线模板在 Ubuntu 22.04 容器里编译，包要求 glibc 2.35 以上。都不提供 32 位版本。在 Linux 或 WSL 里安装 Godot 4.8 的导出模板后运行以下命令。
 
 ```bash
 export GODOT=/path/to/Godot_v4.8-stable_linux.x86_64

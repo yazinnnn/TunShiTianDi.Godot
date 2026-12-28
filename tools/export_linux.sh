@@ -27,8 +27,8 @@ done
 preset_for() { [ "$1" = "x86_64" ] && echo "Linux x86_64" || echo "Linux arm64"; }
 ext_for() { [ "$1" = "x86_64" ] && echo "x86_64" || echo "arm64"; }
 # glibc 下限由构建模板的 glibc 决定：x86_64 模板在 Ubuntu 22.04 容器里编（glibc 2.35），
-# arm64 用官方模板（2.28）。要支持更老的发行版，换更老的容器重编模板再覆盖这个值。
-glibc_for() { [ "$1" = "x86_64" ] && echo "${MAX_GLIBC_X86_64:-2.35}" || echo "${MAX_GLIBC_ARM64:-2.28}"; }
+# arm64 用官方模板（2.34）。要支持更老的发行版，换更老的容器重编模板再覆盖这个值。
+glibc_for() { [ "$1" = "x86_64" ] && echo "${MAX_GLIBC_X86_64:-2.35}" || echo "${MAX_GLIBC_ARM64:-2.34}"; }
 
 for arch in "${ARCHES[@]}"; do
     preset="$(preset_for "$arch")"
